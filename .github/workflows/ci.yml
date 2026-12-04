@@ -26,14 +26,15 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      # Installs this package editable (so coverage collects) with the `ilp`
-      # extra so scipy is present and the many-to-many ILP solve path (and its
-      # 100% coverage) is exercised; `mcp` and `rapidfuzz` resolve from PyPI.
+      # Installs the hash-pinned tree from requirements/ci.txt (runtime deps,
+      # scipy for the `ilp` extra so the many-to-many ILP solve path and its
+      # 100% coverage are exercised, and the test tools), then this package
+      # editable (so coverage collects) with --no-deps so nothing resolves
+      # unpinned.
       - name: Install this package
         run: |
-          python -m pip install --upgrade pip
-          pip install -e ".[ilp]"
-          pip install pytest pytest-cov
+          pip install --require-hashes -r requirements/ci.txt
+          pip install --no-deps -e .
 
       # The pyproject addopts enforce --cov-branch --cov-fail-under=100, so a
       # coverage regression fails the build here.
@@ -76,9 +77,8 @@ jobs:
 
       - name: Install this package
         run: |
-          python -m pip install --upgrade pip
-          pip install .
-          pip install ruff black mypy
+          pip install --require-hashes -r requirements/ci.txt
+          pip install --no-deps -e .
 
       - name: Ruff check
         run: ruff check reconcile_mcp/ tests/ examples/ benches/
