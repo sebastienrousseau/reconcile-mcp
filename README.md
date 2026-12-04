@@ -5,10 +5,10 @@
 
 [![Build Status](https://github.com/sebastienrousseau/reconcile-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/sebastienrousseau/reconcile-mcp/actions)
 [![PyPI version](https://img.shields.io/pypi/v/reconcile-mcp.svg)](https://pypi.org/project/reconcile-mcp/)
-[![Glama MCP server score](https://glama.ai/mcp/servers/sebastienrousseau/reconcile-mcp/badges/score.svg)](https://glama.ai/mcp/servers/sebastienrousseau/reconcile-mcp)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/sebastienrousseau/reconcile-mcp/badge)](https://scorecard.dev/viewer/?push_pull=true&repo=github.com/sebastienrousseau/reconcile-mcp)
 [![License](https://img.shields.io/badge/License-Apache_2.0_OR_MIT-blue.svg)](LICENSE)
 [![Python Version](https://img.shields.io/pypi/pyversions/reconcile-mcp.svg)](https://pypi.org/project/reconcile-mcp/)
+<a href="https://glama.ai/mcp/servers/sebastienrousseau/reconcile-mcp"><img src="https://glama.ai/mcp/servers/sebastienrousseau/reconcile-mcp/badges/score.svg" alt="Glama MCP server score" height="28" /></a>
 
 <p align="center">
   <img src=".github/demo.gif" alt="reconcile-mcp Demo" width="100%" />
