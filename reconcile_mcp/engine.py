@@ -50,7 +50,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from datetime import date
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Context, Decimal, InvalidOperation
 from itertools import combinations
 from typing import Any
 
@@ -76,6 +76,10 @@ _DEFAULT_DATE_WINDOW = 5  # days either side still counts, with linear decay
 # (and vice versa). Keeps subset-sum tractable and matches reality: split
 # settlements and batch credits are small.
 _MAX_COMBINATION = 6
+# ISO 20022 amount types allow at most 18 digits, so no real amount reaches
+# 10**18. Larger values are refused as non-numeric rather than letting
+# Decimal arithmetic overflow on them.
+_AMOUNT_LIMIT = Decimal(10) ** 18
 
 
 @dataclass(frozen=True)
@@ -105,14 +109,14 @@ class Options:
             or Decimal(0),
             rel_tol=_to_decimal(data.get("rel_tol", opts.rel_tol))
             or Decimal(0),
-            date_window_days=int(
-                data.get("date_window_days", opts.date_window_days)
+            date_window_days=_option(
+                data, "date_window_days", opts.date_window_days, int
             ),
-            high_threshold=float(
-                data.get("high_threshold", opts.high_threshold)
+            high_threshold=_option(
+                data, "high_threshold", opts.high_threshold, float
             ),
-            review_threshold=float(
-                data.get("review_threshold", opts.review_threshold)
+            review_threshold=_option(
+                data, "review_threshold", opts.review_threshold, float
             ),
             currency_strict=bool(
                 data.get("currency_strict", opts.currency_strict)
@@ -120,8 +124,8 @@ class Options:
             enable_one_to_many=bool(
                 data.get("enable_one_to_many", opts.enable_one_to_many)
             ),
-            max_combination=int(
-                data.get("max_combination", opts.max_combination)
+            max_combination=_option(
+                data, "max_combination", opts.max_combination, int
             ),
         )
 
@@ -157,20 +161,32 @@ class Candidate:
 # --- Coercion helpers -------------------------------------------------------
 
 
+def _option(data: dict[str, Any], name: str, default: Any, kind: Any) -> Any:
+    """Read one numeric option as ``kind``; ValueError if it is not one."""
+    value = data.get(name, default)
+    try:
+        return kind(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"option {name!r} must be a number") from exc
+
+
 def _to_decimal(value: Any) -> Decimal | None:
     """Coerce int/float/str/Decimal to Decimal; return None if not a number.
 
     Floats are routed through ``str`` so ``0.1`` becomes ``Decimal("0.1")``
-    rather than the binary-expansion noise of ``Decimal(0.1)``.
+    rather than the binary-expansion noise of ``Decimal(0.1)``. NaN,
+    infinities and magnitudes of ``_AMOUNT_LIMIT`` or more are not amounts,
+    so they come back as None too.
     """
     if value is None or value == "":
         return None
-    if isinstance(value, Decimal):
-        return value
     try:
-        return Decimal(str(value))
+        number = value if isinstance(value, Decimal) else Decimal(str(value))
     except (InvalidOperation, ValueError, TypeError):
         return None
+    if not number.is_finite() or abs(number) >= _AMOUNT_LIMIT:
+        return None
+    return number
 
 
 def _to_date(value: Any) -> date | None:
@@ -674,14 +690,26 @@ def match_amounts_with_fx_drift(
         ``currency_b``.
 
     Raises:
-        ValueError: if ``fx_rate`` is not strictly positive.
+        ValueError: if ``fx_rate`` is not strictly positive, ``amount_b`` is
+            zero (no percentage difference exists), or any of the three is
+            not a finite number.
     """
-    rate = Decimal(str(fx_rate))
+    rate, a, b = (
+        _finite(fx_rate, "fx_rate"),
+        _finite(amount_a, "amount_a"),
+        _finite(amount_b, "amount_b"),
+    )
     if rate <= 0:
         raise ValueError("fx_rate must be positive")
-    a = Decimal(str(amount_a))
-    b = Decimal(str(amount_b))
-    converted = (a / rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    if b == 0:
+        raise ValueError("amount_b must be non-zero")
+    exact = a / rate
+    # Wide enough to hold every digit left of the cent: a large amount over
+    # a small rate must not exceed the default 28-digit precision.
+    context = Context(prec=max(28, exact.adjusted() + 3))
+    converted = exact.quantize(
+        Decimal("0.01"), rounding=ROUND_HALF_UP, context=context
+    )
     difference_pct = abs(converted - b) / abs(b) * Decimal(100)
     diff_float = float(difference_pct)
     return {
@@ -689,6 +717,14 @@ def match_amounts_with_fx_drift(
         "difference_pct": round(diff_float, 4),
         "is_match": diff_float <= tolerance_pct,
     }
+
+
+def _finite(value: float, name: str) -> Decimal:
+    """Return ``value`` as a Decimal; ValueError if NaN or infinite."""
+    number = Decimal(str(value))
+    if not number.is_finite():
+        raise ValueError(f"{name} must be a finite number")
+    return number
 
 
 # --- Cap 23: many-to-many (subset-sum) reconciliation -----------------------

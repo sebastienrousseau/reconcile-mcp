@@ -35,6 +35,41 @@ def test_to_decimal_variants():
     assert engine._to_decimal("not-a-number") is None
 
 
+@pytest.mark.parametrize(
+    "value",
+    ["NaN", "sNaN", "Infinity", "-inf", Decimal("NaN"), "1e18", "-9e999999"],
+)
+def test_to_decimal_refuses_what_is_not_an_amount(value):
+    # Found by fuzz/fuzz_tools.py: these reached Decimal arithmetic and
+    # raised InvalidOperation or Overflow out of the tools.
+    assert engine._to_decimal(value) is None
+
+
+def test_to_decimal_keeps_the_largest_amount():
+    assert engine._to_decimal("999999999999999999.99999") == Decimal(
+        "999999999999999999.99999"
+    )
+
+
+def test_non_finite_amount_is_a_value_error():
+    with pytest.raises(ValueError, match="non-numeric 'amount'"):
+        engine.to_item({"id": "A", "amount": "NaN"})
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"date_window_days": {}},
+        {"high_threshold": [1]},
+        {"max_combination": float("inf")},
+        {"review_threshold": "high"},
+    ],
+)
+def test_options_of_the_wrong_type_are_a_value_error(options):
+    with pytest.raises(ValueError, match="must be a number"):
+        engine.Options.from_dict(options)
+
+
 def test_to_date_variants():
     assert engine._to_date(None) is None
     assert engine._to_date("") is None
