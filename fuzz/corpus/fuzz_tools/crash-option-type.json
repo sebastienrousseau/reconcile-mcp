@@ -1,0 +1,1 @@
+{"tool":"reconcile","args":{"expected":[{"id":"A","amount":"1"}],"observed":[{"id":"B","amount":"1"}],"options":{"date_window_days":{}}}}

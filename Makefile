@@ -31,12 +31,12 @@ test: ## Run unit tests with the 100% line+branch coverage gate
 		--cov-report=term-missing --cov-fail-under=100 -v
 
 lint: ## Run linters (ruff + black check)
-	$(RUFF) check reconcile_mcp/ tests/
-	$(BLACK) --check reconcile_mcp/ tests/
+	$(RUFF) check reconcile_mcp/ tests/ fuzz/
+	$(BLACK) --check reconcile_mcp/ tests/ fuzz/
 
 format: ## Auto-format code (ruff fix + black)
-	$(RUFF) check --fix reconcile_mcp/ tests/
-	$(BLACK) reconcile_mcp/ tests/
+	$(RUFF) check --fix reconcile_mcp/ tests/ fuzz/
+	$(BLACK) reconcile_mcp/ tests/ fuzz/
 
 type-check: ## Run mypy type checking
 	$(MYPY) reconcile_mcp/

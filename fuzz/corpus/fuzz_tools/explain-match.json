@@ -1,0 +1,1 @@
+{"tool":"explain_match","args":{"expected":{"id":"INV-1001","amount":"1200.00","currency":"EUR","date":"2026-03-02","counterparty":"Acme Ltd","reference":"INV-1001"},"observed":{"id":"ENT-01","amount":"1200.00","currency":"EUR","date":"2026-03-02","counterparty":"ACME LTD","reference":"INV-1001","credit_debit":"CRDT"}}}

@@ -1,0 +1,1 @@
+{"tool":"reconcile_many_to_many","args":{"statements":[{"id":"S1","amount":"300.00"}],"invoices":[{"id":"I1","amount":"100.00"},{"id":"I2","amount":"200.00"},{"id":"I3","amount":"50.00"}]}}

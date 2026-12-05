@@ -10,8 +10,8 @@ ones and explains its decisions.
 ```sh
 pip install -e ".[dev]"
 pytest                                       # tests plus the coverage gate
-ruff check reconcile_mcp/ tests/ examples/ benches/
-black --check reconcile_mcp/ tests/ examples/ benches/
+ruff check reconcile_mcp/ tests/ examples/ benches/ fuzz/
+black --check reconcile_mcp/ tests/ examples/ benches/ fuzz/
 mypy reconcile_mcp/
 python benches/bench_reconcile.py --quick    # the benchmark still runs
 ```
