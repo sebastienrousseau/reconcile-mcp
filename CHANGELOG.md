@@ -7,6 +7,44 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.9] - 2026-12-05
+
+### Added
+
+- Fuzzing (AGENTS.md 6.1). `fuzz/fuzz_tools.py` is an Atheris target that
+  sends JSON tool calls, checked against each tool's signature as the MCP
+  layer does, to every tool, the prompt and the scenario resource.
+  ClusterFuzzLite builds it from `.clusterfuzzlite/` (base image pinned by
+  digest, moved by Dependabot) and runs it for five minutes on every pull
+  request (`.github/workflows/cflite-pr.yml`). `make check` replays the
+  committed corpus in `fuzz/corpus/fuzz_tools/`, so a regression fails
+  without Atheris installed.
+
+### Fixed
+
+- Tools raised instead of returning an `{"error": ...}` payload on inputs
+  the fuzzer found:
+  - an amount or tolerance of `NaN`, `Infinity` or a magnitude that
+    overflows Decimal (`9e999999`) raised `InvalidOperation` or `Overflow`
+    out of `reconcile`, `explain_match` and `run_sandbox_scenario`. Such a
+    value is now non-numeric, as is any magnitude of 10**18 or more (ISO
+    20022 amounts have at most 18 digits);
+  - an option of the wrong type (`{"date_window_days": {}}`, a
+    `max_combination` of `1e999`) raised `TypeError` or `OverflowError`; it
+    is now an error naming the option;
+  - `match_amounts_with_fx_drift` raised on a NaN or infinite argument, on
+    `amount_b` of zero (`DivisionByZero`), and on a converted amount wider
+    than 28 digits (`InvalidOperation` from `quantize`). The first two are
+    now errors; the third converts.
+
+### Changed
+
+- CI installs every dependency from the hash-pinned `requirements/ci.txt`
+  (OpenSSF Scorecard PinnedDependencies), and the release tooling floors
+  moved up with Dependabot (`filelock`, `virtualenv`, `dulwich`, `certifi`,
+  `cyclonedx-bom`, `tomli`, the GitHub Actions group).
+- `glama.json` and the README badge row follow the MCP server standard.
+
 ## [0.0.8] - 2026-11-13
 
 ### Removed
