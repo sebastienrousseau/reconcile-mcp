@@ -47,331 +47,49 @@ Match shapes produced:
 
 from __future__ import annotations
 
-import re
-from dataclasses import dataclass, field
-from datetime import date
-from decimal import ROUND_HALF_UP, Context, Decimal, InvalidOperation
+from decimal import Decimal
 from itertools import combinations
 from typing import Any
 
-from rapidfuzz.distance import JaroWinkler
-
-# --- Tunable defaults -------------------------------------------------------
-# Signal weights for the one-to-one score. They sum to 1.0 so a perfect match
-# on every present signal scores 1.0.
-_W_REFERENCE = Decimal("0.45")
-_W_AMOUNT = Decimal("0.35")
-_W_DATE = Decimal("0.10")
-_W_NAME = Decimal("0.10")
-
-# Default classification thresholds (overridable via Options).
-_DEFAULT_HIGH = 0.80  # >= this and amount exact -> confident match
-_DEFAULT_REVIEW = 0.55  # >= this -> candidate worth surfacing
-# Amount tolerance: a pair is "amount equal" if within the greater of an
-# absolute minor-unit tolerance and a relative fraction of the expected value.
-_DEFAULT_ABS_TOL = Decimal("0.00")
-_DEFAULT_REL_TOL = Decimal("0.00")
-_DEFAULT_DATE_WINDOW = 5  # days either side still counts, with linear decay
-# Upper bound on how many observed entries may combine to settle one expected
-# (and vice versa). Keeps subset-sum tractable and matches reality: split
-# settlements and batch credits are small.
-_MAX_COMBINATION = 6
-# ISO 20022 amount types allow at most 18 digits, so no real amount reaches
-# 10**18. Larger values are refused as non-numeric rather than letting
-# Decimal arithmetic overflow on them.
-_AMOUNT_LIMIT = Decimal(10) ** 18
-
-
-@dataclass(frozen=True)
-class Options:
-    """Reconciliation tunables. All fields have sensible finance defaults."""
-
-    abs_tol: Decimal = _DEFAULT_ABS_TOL
-    rel_tol: Decimal = _DEFAULT_REL_TOL
-    date_window_days: int = _DEFAULT_DATE_WINDOW
-    high_threshold: float = _DEFAULT_HIGH
-    review_threshold: float = _DEFAULT_REVIEW
-    currency_strict: bool = True
-    enable_one_to_many: bool = True
-    max_combination: int = _MAX_COMBINATION
-
-    @classmethod
-    def from_dict(cls, data: dict[str, Any] | None) -> Options:
-        """Build Options from a loose dict, ignoring unknown keys.
-
-        Numeric tolerances accept int/float/str and are coerced to Decimal so
-        callers (and JSON) never introduce binary-float rounding.
-        """
-        data = data or {}
-        opts = cls()
-        return cls(
-            abs_tol=_to_decimal(data.get("abs_tol", opts.abs_tol))
-            or Decimal(0),
-            rel_tol=_to_decimal(data.get("rel_tol", opts.rel_tol))
-            or Decimal(0),
-            date_window_days=_option(
-                data, "date_window_days", opts.date_window_days, int
-            ),
-            high_threshold=_option(
-                data, "high_threshold", opts.high_threshold, float
-            ),
-            review_threshold=_option(
-                data, "review_threshold", opts.review_threshold, float
-            ),
-            currency_strict=bool(
-                data.get("currency_strict", opts.currency_strict)
-            ),
-            enable_one_to_many=bool(
-                data.get("enable_one_to_many", opts.enable_one_to_many)
-            ),
-            max_combination=_option(
-                data, "max_combination", opts.max_combination, int
-            ),
-        )
-
-
-@dataclass(frozen=True)
-class Item:
-    """A canonical cash record -- either an expected payment or an entry.
-
-    Only ``id`` and ``amount`` are truly required; the rest sharpen matching
-    when present and are simply treated as "unknown" (neutral) when absent.
-    """
-
-    id: str
-    amount: Decimal
-    currency: str = ""
-    value_date: date | None = None
-    counterparty: str = ""
-    reference: str = ""
-    account: str = ""
-
-
-@dataclass
-class Candidate:
-    """A scored expected<->observed pairing considered during assignment."""
-
-    expected: Item
-    observed: Item
-    score: float
-    reasons: list[str] = field(default_factory=list)
-    amount_delta: Decimal = Decimal(0)
-
-
-# --- Coercion helpers -------------------------------------------------------
-
-
-def _option(data: dict[str, Any], name: str, default: Any, kind: Any) -> Any:
-    """Read one numeric option as ``kind``; ValueError if it is not one."""
-    value = data.get(name, default)
-    try:
-        return kind(value)
-    except (TypeError, ValueError, OverflowError) as exc:
-        raise ValueError(f"option {name!r} must be a number") from exc
-
-
-def _to_decimal(value: Any) -> Decimal | None:
-    """Coerce int/float/str/Decimal to Decimal; return None if not a number.
-
-    Floats are routed through ``str`` so ``0.1`` becomes ``Decimal("0.1")``
-    rather than the binary-expansion noise of ``Decimal(0.1)``. NaN,
-    infinities and magnitudes of ``_AMOUNT_LIMIT`` or more are not amounts,
-    so they come back as None too.
-    """
-    if value is None or value == "":
-        return None
-    try:
-        number = value if isinstance(value, Decimal) else Decimal(str(value))
-    except (InvalidOperation, ValueError, TypeError):
-        return None
-    if not number.is_finite() or abs(number) >= _AMOUNT_LIMIT:
-        return None
-    return number
-
-
-def _to_date(value: Any) -> date | None:
-    """Parse an ISO-8601 date (or datetime prefix) to a date; None on failure."""
-    if value is None or value == "":
-        return None
-    if isinstance(value, date):
-        return value
-    text = str(value).strip()
-    try:
-        return date.fromisoformat(text[:10])
-    except ValueError:
-        return None
-
-
-def to_item(raw: dict[str, Any]) -> Item:
-    """Build an :class:`Item` from a loose dict.
-
-    Raises :class:`ValueError` if ``id`` or a parseable ``amount`` is missing --
-    those two are the minimum needed to reconcile anything.
-    """
-    ident = raw.get("id")
-    if ident in (None, ""):
-        raise ValueError("each record needs a non-empty 'id'")
-    amount = _to_decimal(raw.get("amount"))
-    if amount is None:
-        raise ValueError(
-            f"record {ident!r} has a missing or non-numeric 'amount'"
-        )
-    return Item(
-        id=str(ident),
-        amount=amount,
-        currency=str(raw.get("currency", "") or "").upper(),
-        value_date=_to_date(raw.get("date") or raw.get("value_date")),
-        counterparty=str(raw.get("counterparty", "") or ""),
-        reference=str(raw.get("reference", "") or ""),
-        account=str(
-            raw.get("account", "") or raw.get("counterparty_account", "")
-        ),
-    )
-
-
-# --- Signal scoring ---------------------------------------------------------
-
-_NON_ALNUM = re.compile(r"[^0-9a-z]+")
-
-
-def _normalize_ref(text: str) -> str:
-    """Uppercase-fold a reference to bare alphanumerics for robust equality."""
-    return _NON_ALNUM.sub("", text.lower())
-
-
-def _tokenize(text: str) -> set[str]:
-    """Split a name into a set of lowercased alphanumeric tokens."""
-    return {t for t in _NON_ALNUM.sub(" ", text.lower()).split() if t}
-
-
-def reference_similarity(expected: Item, observed: Item) -> float:
-    """Score reference/id agreement between two records in ``[0, 1]``.
-
-    Considers each side's explicit ``reference`` and its ``id`` (an end-to-end
-    id often appears verbatim inside the statement entry's remittance text).
-    """
-    left = {_normalize_ref(expected.reference), _normalize_ref(expected.id)}
-    right = {_normalize_ref(observed.reference), _normalize_ref(observed.id)}
-    left.discard("")
-    right.discard("")
-    if not left or not right:
-        return 0.0
-    if left & right:
-        return 1.0
-    # Containment (one reference embedded in the other's free-text), but only
-    # for tokens long enough that the overlap is meaningful, not incidental.
-    for a in left:
-        for b in right:
-            if len(a) >= 6 and len(b) >= 6 and (a in b or b in a):
-                return 0.8
-    return 0.0
-
-
-def amount_similarity(
-    expected: Item, observed: Item, opts: Options
-) -> tuple[float, Decimal, bool]:
-    """Return ``(signal, delta, within_tolerance)`` for two amounts.
-
-    ``delta`` is ``observed - expected`` (positive = overpaid). ``signal`` is
-    1.0 when within tolerance and decays linearly to 0 across one further
-    expected-magnitude of difference.
-    """
-    delta = observed.amount - expected.amount
-    magnitude = abs(delta)
-    tol = max(opts.abs_tol, (opts.rel_tol * abs(expected.amount)))
-    if magnitude <= tol:
-        return 1.0, delta, True
-    # Linear decay: at |delta| == |expected| (a 100% miss) the signal is 0.
-    ref = abs(expected.amount)
-    if ref == 0:
-        return 0.0, delta, False
-    signal = 1.0 - float(magnitude / ref)
-    return (signal if signal > 0 else 0.0), delta, False
-
-
-def date_similarity(expected: Item, observed: Item, opts: Options) -> float:
-    """Score date proximity in ``[0, 1]``; neutral 0.5 if either is unknown."""
-    if expected.value_date is None or observed.value_date is None:
-        return 0.5
-    distance = abs((observed.value_date - expected.value_date).days)
-    if opts.date_window_days <= 0:
-        return 1.0 if distance == 0 else 0.0
-    if distance > opts.date_window_days:
-        return 0.0
-    return 1.0 - (distance / opts.date_window_days)
-
-
-def name_similarity(expected: Item, observed: Item) -> float:
-    """Jaccard token overlap of counterparty names; 0.5 if either is unknown."""
-    left = _tokenize(expected.counterparty)
-    right = _tokenize(observed.counterparty)
-    if not left or not right:
-        return 0.5
-    return len(left & right) / len(left | right)
-
-
-def score_pair(
-    expected: Item, observed: Item, opts: Options
-) -> Candidate | None:
-    """Score one expected<->observed pair.
-
-    Returns a :class:`Candidate`, or ``None`` when the pair is disqualified
-    outright (currency clash under strict mode) so it never competes for
-    assignment.
-    """
-    reasons: list[str] = []
-    if (
-        opts.currency_strict
-        and expected.currency
-        and observed.currency
-        and expected.currency != observed.currency
-    ):
-        return None
-
-    ref = reference_similarity(expected, observed)
-    amt, delta, within = amount_similarity(expected, observed, opts)
-    dat = date_similarity(expected, observed, opts)
-    nam = name_similarity(expected, observed)
-
-    if ref >= 1.0:
-        reasons.append("reference exact")
-    elif ref > 0:
-        reasons.append("reference partial")
-    if within:
-        reasons.append("amount exact")
-    elif amt > 0:
-        reasons.append(f"amount close (delta {delta})")
-    if expected.value_date and observed.value_date:
-        distance = abs((observed.value_date - expected.value_date).days)
-        reasons.append(f"date +/-{distance}d")
-    if nam >= 1.0:
-        reasons.append("counterparty exact")
-    elif _tokenize(expected.counterparty) & _tokenize(observed.counterparty):
-        reasons.append("counterparty partial")
-
-    score = float(
-        _W_REFERENCE * Decimal(str(ref))
-        + _W_AMOUNT * Decimal(str(amt))
-        + _W_DATE * Decimal(str(dat))
-        + _W_NAME * Decimal(str(nam))
-    )
-    return Candidate(
-        expected=expected,
-        observed=observed,
-        score=round(score, 4),
-        reasons=reasons,
-        amount_delta=delta,
-    )
-
-
-def _confidence(score: float, opts: Options) -> str:
-    """Bucket a score into high/medium/low for human-facing display."""
-    if score >= opts.high_threshold:
-        return "high"
-    if score >= opts.review_threshold:
-        return "medium"
-    return "low"
-
+# The records, the signal scoring and the pairwise matchers live in their
+# own modules; every name they define is re-exported here, so
+# ``reconcile_mcp.engine`` stays the one import surface for callers.
+from reconcile_mcp._pairwise import _finite as _finite
+from reconcile_mcp._pairwise import (
+    match_amounts_with_fx_drift as match_amounts_with_fx_drift,
+)
+from reconcile_mcp._pairwise import (
+    match_names_probabilistic as match_names_probabilistic,
+)
+from reconcile_mcp._records import _AMOUNT_LIMIT as _AMOUNT_LIMIT
+from reconcile_mcp._records import _DEFAULT_ABS_TOL as _DEFAULT_ABS_TOL
+from reconcile_mcp._records import _DEFAULT_DATE_WINDOW as _DEFAULT_DATE_WINDOW
+from reconcile_mcp._records import _DEFAULT_HIGH as _DEFAULT_HIGH
+from reconcile_mcp._records import _DEFAULT_REL_TOL as _DEFAULT_REL_TOL
+from reconcile_mcp._records import _DEFAULT_REVIEW as _DEFAULT_REVIEW
+from reconcile_mcp._records import _MAX_COMBINATION as _MAX_COMBINATION
+from reconcile_mcp._records import Candidate as Candidate
+from reconcile_mcp._records import Item as Item
+from reconcile_mcp._records import Options as Options
+from reconcile_mcp._records import _option as _option
+from reconcile_mcp._records import _to_date as _to_date
+from reconcile_mcp._records import _to_decimal as _to_decimal
+from reconcile_mcp._records import to_item as to_item
+from reconcile_mcp._scoring import _NON_ALNUM as _NON_ALNUM
+from reconcile_mcp._scoring import _W_AMOUNT as _W_AMOUNT
+from reconcile_mcp._scoring import _W_DATE as _W_DATE
+from reconcile_mcp._scoring import _W_NAME as _W_NAME
+from reconcile_mcp._scoring import _W_REFERENCE as _W_REFERENCE
+from reconcile_mcp._scoring import _confidence as _confidence
+from reconcile_mcp._scoring import _normalize_ref as _normalize_ref
+from reconcile_mcp._scoring import _tokenize as _tokenize
+from reconcile_mcp._scoring import amount_similarity as amount_similarity
+from reconcile_mcp._scoring import date_similarity as date_similarity
+from reconcile_mcp._scoring import name_similarity as name_similarity
+from reconcile_mcp._scoring import (
+    reference_similarity as reference_similarity,
+)
+from reconcile_mcp._scoring import score_pair as score_pair
 
 # --- Assignment -------------------------------------------------------------
 
@@ -623,108 +341,6 @@ def explain_pair(
         "within_amount_tolerance": within,
         "reasons": cand.reasons if cand is not None else ["currency mismatch"],
     }
-
-
-# --- Cap 21: probabilistic name matching ------------------------------------
-
-
-def match_names_probabilistic(
-    name_a: str, name_b: str, threshold: float = 0.85
-) -> dict[str, Any]:
-    """Score two counterparty names with Jaro-Winkler similarity.
-
-    Jaro-Winkler rewards a shared prefix, which suits payment names where the
-    legal suffix drifts ("ACME Corp" vs "ACME Corporation Inc") far more than
-    the plain token-overlap heuristic used elsewhere in the engine.
-
-    Args:
-        name_a: first name to compare.
-        name_b: second name to compare.
-        threshold: similarity in ``[0, 1]`` at or above which the pair is a
-            match.
-
-    Returns:
-        ``{"similarity_score": float, "is_match": bool}``.
-
-    Raises:
-        ValueError: if ``threshold`` falls outside ``[0, 1]``.
-    """
-    if not 0.0 <= threshold <= 1.0:
-        raise ValueError("threshold must be within [0, 1]")
-    score = JaroWinkler.similarity(name_a, name_b)
-    return {
-        "similarity_score": round(score, 4),
-        "is_match": score >= threshold,
-    }
-
-
-# --- Cap 22: FX-aware amount matching ---------------------------------------
-
-
-def match_amounts_with_fx_drift(
-    amount_a: float,
-    currency_a: str,
-    amount_b: float,
-    currency_b: str,
-    fx_rate: float,
-    tolerance_pct: float = 1.0,
-) -> dict[str, Any]:
-    """Compare two amounts across currencies, tolerating small FX drift.
-
-    ``fx_rate`` is quoted as units of ``currency_a`` per one unit of
-    ``currency_b`` (e.g. an ``EUR/USD`` quote of ``1.08`` is USD per EUR), so
-    ``amount_a`` is divided by it to express the value in ``currency_b`` before
-    the two are compared. All arithmetic is done in :class:`~decimal.Decimal`.
-
-    Args:
-        amount_a: amount denominated in ``currency_a``.
-        currency_a: ISO 4217 code of ``amount_a``.
-        amount_b: amount denominated in ``currency_b`` to compare against.
-        currency_b: ISO 4217 code of ``amount_b``.
-        fx_rate: units of ``currency_a`` per one unit of ``currency_b``.
-        tolerance_pct: maximum percentage difference still counted as a match.
-
-    Returns:
-        ``{"converted_amount": str, "difference_pct": float, "is_match":
-        bool}`` -- ``converted_amount`` is ``amount_a`` expressed in
-        ``currency_b``.
-
-    Raises:
-        ValueError: if ``fx_rate`` is not strictly positive, ``amount_b`` is
-            zero (no percentage difference exists), or any of the three is
-            not a finite number.
-    """
-    rate, a, b = (
-        _finite(fx_rate, "fx_rate"),
-        _finite(amount_a, "amount_a"),
-        _finite(amount_b, "amount_b"),
-    )
-    if rate <= 0:
-        raise ValueError("fx_rate must be positive")
-    if b == 0:
-        raise ValueError("amount_b must be non-zero")
-    exact = a / rate
-    # Wide enough to hold every digit left of the cent: a large amount over
-    # a small rate must not exceed the default 28-digit precision.
-    context = Context(prec=max(28, exact.adjusted() + 3))
-    converted = exact.quantize(
-        Decimal("0.01"), rounding=ROUND_HALF_UP, context=context
-    )
-    difference_pct = abs(converted - b) / abs(b) * Decimal(100)
-    diff_float = float(difference_pct)
-    return {
-        "converted_amount": str(converted),
-        "difference_pct": round(diff_float, 4),
-        "is_match": diff_float <= tolerance_pct,
-    }
-
-
-def _finite(value: float, name: str) -> Decimal:
-    """Return ``value`` as a Decimal; ValueError if NaN or infinite."""
-    number = Decimal(str(value))
-    if not number.is_finite():
-        raise ValueError(f"{name} must be a finite number")
-    return number
 
 
 # --- Cap 23: many-to-many (subset-sum) reconciliation -----------------------
