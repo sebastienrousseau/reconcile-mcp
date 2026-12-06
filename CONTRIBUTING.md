@@ -56,10 +56,13 @@ that stops compiling fails the build rather than rotting.
 ## The shared conformance files
 
 `tests/test_suite_conformance.py` and
-`tests/test_suite_conformance_tooling.py` are generated from one canonical
-set shared across every repository in the suite, split by theme so each
-stays within the 500-line file ceiling. **Do not edit them here.** A local
-edit fails that file's `test_this_file_is_the_canonical_copy` by design.
+`tests/test_suite_conformance_tooling.py` are generated from canonical
+copies in code-portfolio-compliance (`suite_conformance/`, rolled out
+with `tools/suite_rollout.py`) and shared across the suite repositories,
+split by theme so each stays within the 500-line file ceiling. **Do not
+edit them here;** they are edited in code-portfolio-compliance only. A
+local edit fails that file's `test_this_file_is_the_canonical_copy` by
+design.
 
 ## Versioning
 

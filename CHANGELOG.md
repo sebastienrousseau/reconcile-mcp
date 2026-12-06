@@ -60,6 +60,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   moved up with Dependabot (`filelock`, `virtualenv`, `dulwich`, `certifi`,
   `cyclonedx-bom`, `tomli`, the GitHub Actions group).
 - `glama.json` and the README badge row follow the MCP server standard.
+- `tests/test_suite_conformance.py` and
+  `tests/test_suite_conformance_tooling.py` take the current canonical
+  copies from code-portfolio-compliance (`suite_conformance/`, rolled
+  out with `tools/suite_rollout.py`): their docstrings and the
+  self-check's failure message now say where to change them. No
+  assertion changes. `CONTRIBUTING.md` now say the same, and no longer
+  describe one file from one canonical set.
 
 ## [0.0.8] - 2026-11-13
 
