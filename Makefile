@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastian.rousseau@gmail.com>
 # SPDX-License-Identifier: Apache-2.0 OR MIT
 
-.PHONY: help install dev test lint format type-check security verify-versions clean check demo
+.PHONY: help install dev test lint format type-check security verify-versions file-length clean check demo
 
 PYTHON ?= python3
 VENV ?= .venv
@@ -47,6 +47,9 @@ security: ## Run security scan (bandit)
 verify-versions: ## Verify version consistency across all project manifests
 	$(PYTHON) scripts/verify_versions.py
 
+file-length: ## Fail on any tracked .py file over 500 lines
+	$(PYTHON) scripts/check_file_length.py
+
 clean: ## Remove build artifacts and caches
 	rm -rf build/ dist/ *.egg-info .eggs/
 	rm -rf .pytest_cache/ .mypy_cache/ .ruff_cache/ htmlcov/
@@ -54,4 +57,4 @@ clean: ## Remove build artifacts and caches
 	find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
 	find . -type f -name '*.pyc' -delete 2>/dev/null || true
 
-check: lint type-check test verify-versions ## Run all verification gates
+check: lint type-check test verify-versions file-length ## Run all verification gates
