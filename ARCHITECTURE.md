@@ -46,7 +46,7 @@ whole server computes from its arguments and the bundled fixtures.
 | **Adapters** | `reconcile_mcp/adapters.py` | Reshape parsed `pain.001` (expected side) and `camt.053` (observed side) into canonical records |
 | **Sandbox** | `reconcile_mcp/sandbox.py` | Built-in scenarios so the whole flow runs with no real cash data |
 | **Version** | `reconcile_mcp/__init__.py` | Single source of truth (`__version__`) |
-| **Tests** | `tests/test_server.py`, `tests/test_engine.py`, `tests/test_matching_tier2.py`, `tests/test_adapters.py`, `tests/test_sandbox.py`, `tests/test_transports.py`, `tests/test_mcp_sdk_compat.py`, `tests/test_suite_conformance.py` | The tool surface, the core, the tier-2 matchers, the adapters, the sandbox, the command line, the SDK shim, and the shared suite conformance gate |
+| **Tests** | `tests/test_server.py`, `tests/test_engine.py`, `tests/test_matching_tier2.py`, `tests/test_adapters.py`, `tests/test_sandbox.py`, `tests/test_transports.py`, `tests/test_mcp_sdk_compat.py`, `tests/test_suite_conformance.py`, `tests/test_suite_conformance_tooling.py` | The tool surface, the core, the tier-2 matchers, the adapters, the sandbox, the command line, the SDK shim, and the shared suite conformance gate |
 | **Examples** | `examples/mcp_tools.py` | Runnable in-process walkthrough of the tools |
 | **Benchmarks** | `benches/bench_reconcile.py` | How cost grows with record count; `docs/index.md` explains the result |
 | **Release helpers** | `scripts/verify_versions.py`, `scripts/check_suite_consistency.py` | Assert every restatement of the version agrees; compare the tree against PyPI |
