@@ -41,6 +41,7 @@ whole server computes from its arguments and the bundled fixtures.
 | **Matching core** | `reconcile_mcp/engine.py` | Scores candidate pairs on reference, amount, date and counterparty; assigns greedily and deterministically; finds one-to-many and many-to-one groups; solves many-to-many as a bounded subset-sum ILP when scipy is present |
 | **Records** | `reconcile_mcp/_records.py` | `Options`, `Item`, `Candidate` and the coercion of loose dicts into them (re-exported by `engine`) |
 | **Scoring** | `reconcile_mcp/_scoring.py` | The per-signal scores and their weighted sum for one pair (re-exported by `engine`) |
+| **Combination matching** | `reconcile_mcp/_combine.py` | One-to-many and many-to-one groups by bounded subset-sum (re-exported by `engine`) |
 | **Pairwise matchers** | `reconcile_mcp/_pairwise.py` | Jaro-Winkler name matching and FX-drift amount matching (re-exported by `engine`) |
 | **Adapters** | `reconcile_mcp/adapters.py` | Reshape parsed `pain.001` (expected side) and `camt.053` (observed side) into canonical records |
 | **Sandbox** | `reconcile_mcp/sandbox.py` | Built-in scenarios so the whole flow runs with no real cash data |

@@ -48,12 +48,16 @@ Match shapes produced:
 from __future__ import annotations
 
 from decimal import Decimal
-from itertools import combinations
 from typing import Any
 
-# The records, the signal scoring and the pairwise matchers live in their
-# own modules; every name they define is re-exported here, so
-# ``reconcile_mcp.engine`` stays the one import surface for callers.
+# The records, the signal scoring, the combination matching and the
+# pairwise matchers live in their own modules; every name they define is
+# re-exported here, so ``reconcile_mcp.engine`` stays the one import
+# surface for callers.
+from reconcile_mcp._combine import _combo_match as _combo_match
+from reconcile_mcp._combine import _currency_ok as _currency_ok
+from reconcile_mcp._combine import _one_to_many as _one_to_many
+from reconcile_mcp._combine import _subset_sum as _subset_sum
 from reconcile_mcp._pairwise import _finite as _finite
 from reconcile_mcp._pairwise import (
     match_amounts_with_fx_drift as match_amounts_with_fx_drift,
@@ -143,118 +147,6 @@ def _one_to_one(
             }
         )
     return matches, used_exp, used_obs
-
-
-def _subset_sum(
-    target: Decimal, parts: list[Item], opts: Options
-) -> list[Item] | None:
-    """Smallest combination of >=2 ``parts`` whose amounts sum to ``target``.
-
-    Bounded at ``opts.max_combination`` members. Deterministic: combinations
-    are generated in index order and the first size-k hit (parts pre-sorted by
-    id) wins. Tolerance mirrors the one-to-one amount rule.
-    """
-    tol = max(opts.abs_tol, opts.rel_tol * abs(target))
-    limit = min(opts.max_combination, len(parts))
-    for size in range(2, limit + 1):
-        for combo in combinations(parts, size):
-            total = sum((p.amount for p in combo), Decimal(0))
-            if abs(total - target) <= tol:
-                return list(combo)
-    return None
-
-
-def _one_to_many(
-    expected: list[Item],
-    observed: list[Item],
-    used_exp: set[str],
-    used_obs: set[str],
-    opts: Options,
-) -> list[dict[str, Any]]:
-    """Match residuals where one record equals a sum of several on the far side.
-
-    Runs both directions: one expected settled by many observed
-    (``one_to_many``) and many expected covered by one observed
-    (``many_to_one``). Records consumed here are added to ``used_*`` in place.
-    """
-    matches: list[dict[str, Any]] = []
-    rem_exp = sorted(
-        (e for e in expected if e.id not in used_exp), key=lambda i: i.id
-    )
-    rem_obs = sorted(
-        (o for o in observed if o.id not in used_obs), key=lambda i: i.id
-    )
-
-    # One expected <- many observed. rem_exp is already free of one-to-one
-    # matches and each expected is visited once, so no per-item used-guard is
-    # needed here (unlike the observed side below, which rem_obs may have had
-    # entries consumed from by the loop above).
-    for exp in rem_exp:
-        pool = [
-            o
-            for o in rem_obs
-            if o.id not in used_obs and _currency_ok(exp, o, opts)
-        ]
-        combo = _subset_sum(exp.amount, pool, opts)
-        if combo is None:
-            continue
-        used_exp.add(exp.id)
-        for o in combo:
-            used_obs.add(o.id)
-        matches.append(_combo_match("one_to_many", [exp], combo, opts))
-
-    # Many expected -> one observed.
-    for obs in rem_obs:
-        if obs.id in used_obs:
-            continue
-        pool = [
-            e
-            for e in rem_exp
-            if e.id not in used_exp and _currency_ok(e, obs, opts)
-        ]
-        combo = _subset_sum(obs.amount, pool, opts)
-        if combo is None:
-            continue
-        used_obs.add(obs.id)
-        for e in combo:
-            used_exp.add(e.id)
-        matches.append(_combo_match("many_to_one", combo, [obs], opts))
-    return matches
-
-
-def _currency_ok(expected: Item, observed: Item, opts: Options) -> bool:
-    """Whether two records may combine given the currency-strict setting."""
-    if not opts.currency_strict:
-        return True
-    if not expected.currency or not observed.currency:
-        return True
-    return expected.currency == observed.currency
-
-
-def _combo_match(
-    kind: str, exp_side: list[Item], obs_side: list[Item], opts: Options
-) -> dict[str, Any]:
-    """Assemble a one-to-many / many-to-one match record."""
-    exp_total = sum((i.amount for i in exp_side), Decimal(0))
-    obs_total = sum((i.amount for i in obs_side), Decimal(0))
-    currency = ""
-    for i in (*exp_side, *obs_side):
-        if i.currency:
-            currency = i.currency
-            break
-    n = len(obs_side) if kind == "one_to_many" else len(exp_side)
-    return {
-        "type": kind,
-        "expected": [i.id for i in exp_side],
-        "observed": [i.id for i in obs_side],
-        "score": 1.0,
-        "confidence": "high",
-        "amount_expected": str(exp_total),
-        "amount_observed": str(obs_total),
-        "amount_delta": str(obs_total - exp_total),
-        "currency": currency,
-        "reasons": [f"amount sum of {n} entries"],
-    }
 
 
 def reconcile(
