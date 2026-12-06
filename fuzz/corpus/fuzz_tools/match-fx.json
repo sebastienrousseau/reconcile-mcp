@@ -1,0 +1,1 @@
+{"tool":"match_amounts_with_fx_drift","args":{"amount_a":108.0,"currency_a":"USD","amount_b":100.0,"currency_b":"EUR","fx_rate":1.08,"tolerance_pct":1.0}}

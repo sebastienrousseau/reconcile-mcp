@@ -1,0 +1,1 @@
+{"tool":"normalize_camt053","args":{"document":{"entries":[{"entry_reference":"NTRY-1","amount":"100.00","currency":"EUR","booking_date":"2026-03-02","debtor_name":"Acme Ltd","end_to_end_id":"E2E-1"}]}}}

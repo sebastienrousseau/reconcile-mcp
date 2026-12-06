@@ -81,10 +81,10 @@ jobs:
           pip install --no-deps -e .
 
       - name: Ruff check
-        run: ruff check reconcile_mcp/ tests/ examples/ benches/
+        run: ruff check reconcile_mcp/ tests/ examples/ benches/ fuzz/
 
       - name: Black check
-        run: black --check reconcile_mcp/ tests/ examples/ benches/
+        run: black --check reconcile_mcp/ tests/ examples/ benches/ fuzz/
 
       - name: Mypy
         run: mypy reconcile_mcp/

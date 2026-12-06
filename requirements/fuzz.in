@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastian.rousseau@gmail.com>
+# SPDX-License-Identifier: Apache-2.0 OR MIT
+# Runtime dependencies for the ClusterFuzzLite build (.clusterfuzzlite).
+# The OSS-Fuzz Python image brings Atheris and PyInstaller; build.sh
+# installs this hash-pinned tree and puts the local package on
+# PyInstaller's --paths, so nothing resolves unpinned. Bounds mirror
+# pyproject.toml; scipy (the `ilp` extra) is included so the
+# many-to-many solver path is fuzzed too. Compiled for the image's
+# Python (3.11).
+# Regenerate:
+#   uv pip compile --generate-hashes --universal --python-version 3.11 \
+#     requirements/fuzz.in -o requirements/fuzz.txt
+mcp>=1.30.0,!=2.0.*,!=2.1.*,<3
+rapidfuzz>=3.0,<4
+scipy>=1.11,<2
+cryptography>=50.0.0

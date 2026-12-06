@@ -62,6 +62,34 @@ def test_fx_drift_non_positive_rate_raises():
         engine.match_amounts_with_fx_drift(100.0, "USD", 92.5, "EUR", 0.0)
 
 
+@pytest.mark.parametrize(
+    ("amount_a", "amount_b", "fx_rate", "message"),
+    [
+        (100.0, 92.5, float("nan"), "fx_rate must be a finite number"),
+        (float("inf"), 92.5, 1.08, "amount_a must be a finite number"),
+        (100.0, float("-inf"), 1.08, "amount_b must be a finite number"),
+        (100.0, 0.0, 1.08, "amount_b must be non-zero"),
+    ],
+)
+def test_fx_drift_refuses_values_with_no_percentage(
+    amount_a, amount_b, fx_rate, message
+):
+    # Found by fuzz/fuzz_tools.py: these raised InvalidOperation or
+    # DivisionByZero out of the tool instead of an error payload.
+    with pytest.raises(ValueError, match=message):
+        engine.match_amounts_with_fx_drift(
+            amount_a, "USD", amount_b, "EUR", fx_rate
+        )
+
+
+def test_fx_drift_converts_amounts_wider_than_the_default_precision():
+    # 1e30 USD at 1.0 has 31 digits before the cent; quantize used to
+    # raise InvalidOperation past the default 28-digit precision.
+    out = engine.match_amounts_with_fx_drift(1e30, "USD", 1e30, "EUR", 1.0)
+    assert out["converted_amount"] == "1" + "0" * 30 + ".00"
+    assert out["is_match"] is True
+
+
 # --- Cap 23: many-to-many subset-sum reconciliation -------------------------
 
 

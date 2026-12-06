@@ -10,8 +10,8 @@ ones and explains its decisions.
 ```sh
 pip install -e ".[dev]"
 pytest                                       # tests plus the coverage gate
-ruff check reconcile_mcp/ tests/ examples/ benches/
-black --check reconcile_mcp/ tests/ examples/ benches/
+ruff check reconcile_mcp/ tests/ examples/ benches/ fuzz/
+black --check reconcile_mcp/ tests/ examples/ benches/ fuzz/
 mypy reconcile_mcp/
 python benches/bench_reconcile.py --quick    # the benchmark still runs
 ```
@@ -53,11 +53,13 @@ on:
 is not comparable between machines — but CI runs `--quick` so a benchmark
 that stops compiling fails the build rather than rotting.
 
-## The shared conformance file
+## The shared conformance files
 
-`tests/test_suite_conformance.py` is generated from one canonical copy
-shared across all 32 repositories in the suite. **Do not edit it here.** A
-local edit fails `test_this_file_is_the_canonical_copy` by design.
+`tests/test_suite_conformance.py` and
+`tests/test_suite_conformance_tooling.py` are generated from one canonical
+set shared across every repository in the suite, split by theme so each
+stays within the 500-line file ceiling. **Do not edit them here.** A local
+edit fails that file's `test_this_file_is_the_canonical_copy` by design.
 
 ## Versioning
 

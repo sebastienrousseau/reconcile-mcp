@@ -1,0 +1,1 @@
+{"tool":"normalize_pain001","args":{"document":{"transactions":[{"end_to_end_id":"E2E-1","amount":"100.00","currency":"EUR","requested_execution_date":"2026-03-02","creditor_name":"Acme Ltd","remittance_information":"INV-1"}]}}}

@@ -33,14 +33,20 @@ whole server computes from its arguments and the bundled fixtures.
 
 | Area | Module | Responsibility |
 | :--- | :--- | :--- |
-| **Server** | `reconcile_mcp/server.py` | The MCP server, all tool / prompt / resource registrations |
+| **Server** | `reconcile_mcp/server.py` | The MCP server's import surface, the prompt and the resources; re-exports every tool |
+| **Server object** | `reconcile_mcp/_app.py` | Builds the one server object and the annotations every tool carries |
+| **Tools** | `reconcile_mcp/_tools_core.py`, `_tools_sandbox.py`, `_tools_tier2.py` | Tool registrations: reconcile and normalize, sandbox scenarios, tier-2 matchers |
 | **Entry point** | `reconcile_mcp.server:main` (console script: `reconcile-mcp`) | Launches the server over stdio, or over streamable HTTP / SSE with `--transport` (`_cli.py` + `_transports.py`, ADR 0001) |
 | **SDK shim** | `reconcile_mcp/_mcp_compat.py` | Builds the server on either supported major of the `mcp` SDK (2.x `MCPServer`, 1.x `FastMCP`) |
 | **Matching core** | `reconcile_mcp/engine.py` | Scores candidate pairs on reference, amount, date and counterparty; assigns greedily and deterministically; finds one-to-many and many-to-one groups; solves many-to-many as a bounded subset-sum ILP when scipy is present |
+| **Records** | `reconcile_mcp/_records.py` | `Options`, `Item`, `Candidate` and the coercion of loose dicts into them (re-exported by `engine`) |
+| **Scoring** | `reconcile_mcp/_scoring.py` | The per-signal scores and their weighted sum for one pair (re-exported by `engine`) |
+| **Combination matching** | `reconcile_mcp/_combine.py` | One-to-many and many-to-one groups by bounded subset-sum (re-exported by `engine`) |
+| **Pairwise matchers** | `reconcile_mcp/_pairwise.py` | Jaro-Winkler name matching and FX-drift amount matching (re-exported by `engine`) |
 | **Adapters** | `reconcile_mcp/adapters.py` | Reshape parsed `pain.001` (expected side) and `camt.053` (observed side) into canonical records |
 | **Sandbox** | `reconcile_mcp/sandbox.py` | Built-in scenarios so the whole flow runs with no real cash data |
 | **Version** | `reconcile_mcp/__init__.py` | Single source of truth (`__version__`) |
-| **Tests** | `tests/test_server.py`, `tests/test_engine.py`, `tests/test_matching_tier2.py`, `tests/test_adapters.py`, `tests/test_sandbox.py`, `tests/test_transports.py`, `tests/test_mcp_sdk_compat.py`, `tests/test_suite_conformance.py` | The tool surface, the core, the tier-2 matchers, the adapters, the sandbox, the command line, the SDK shim, and the shared suite conformance gate |
+| **Tests** | `tests/test_server.py`, `tests/test_engine.py`, `tests/test_matching_tier2.py`, `tests/test_adapters.py`, `tests/test_sandbox.py`, `tests/test_transports.py`, `tests/test_mcp_sdk_compat.py`, `tests/test_suite_conformance.py`, `tests/test_suite_conformance_tooling.py` | The tool surface, the core, the tier-2 matchers, the adapters, the sandbox, the command line, the SDK shim, and the shared suite conformance gate |
 | **Examples** | `examples/mcp_tools.py` | Runnable in-process walkthrough of the tools |
 | **Benchmarks** | `benches/bench_reconcile.py` | How cost grows with record count; `docs/index.md` explains the result |
 | **Release helpers** | `scripts/verify_versions.py`, `scripts/check_suite_consistency.py` | Assert every restatement of the version agrees; compare the tree against PyPI |
@@ -91,8 +97,9 @@ The current MCP surface:
 
 ## Extension points
 
-- **Add a tool:** add a function under `@server.tool(...)` in
-  `reconcile_mcp/server.py` that delegates to `engine`, `adapters` or
+- **Add a tool:** add a function under `@server.tool(...)` in the
+  matching `reconcile_mcp/_tools_*.py` module, re-export it from
+  `reconcile_mcp/server.py`, and have it delegate to `engine`, `adapters` or
   `sandbox`; pair it with tests in `tests/test_server.py` and the
   module's own test file.
 - **Add an adapter:** a `normalize_*` function in
