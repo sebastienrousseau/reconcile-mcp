@@ -39,6 +39,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `engine.py` (852 lines) and `server.py` (595) are split into cohesive
+  modules under the 500-line file ceiling; both still re-export every name,
+  so imports and behaviour are unchanged.
 - CI installs every dependency from the hash-pinned `requirements/ci.txt`
   (OpenSSF Scorecard PinnedDependencies), and the release tooling floors
   moved up with Dependabot (`filelock`, `virtualenv`, `dulwich`, `certifi`,

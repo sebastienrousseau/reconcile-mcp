@@ -185,8 +185,14 @@ ignore_missing_imports = true
 [[tool.mypy.overrides]]
 # The server tools return bare JSON-shaped dict/list/str built from loosely
 # typed inputs. Relax the two strict checks that signature would trip while
-# keeping the rest of strict mode in force.
-module = "reconcile_mcp.server"
+# keeping the rest of strict mode in force. The tools live in the
+# ``_tools_*`` modules that server.py imports.
+module = [
+    "reconcile_mcp.server",
+    "reconcile_mcp._tools_core",
+    "reconcile_mcp._tools_sandbox",
+    "reconcile_mcp._tools_tier2",
+]
 disallow_any_generics = false
 warn_return_any = false
 # The server object comes from the SDK-compat shim, so its decorators are

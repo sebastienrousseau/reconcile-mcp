@@ -33,7 +33,9 @@ whole server computes from its arguments and the bundled fixtures.
 
 | Area | Module | Responsibility |
 | :--- | :--- | :--- |
-| **Server** | `reconcile_mcp/server.py` | The MCP server, all tool / prompt / resource registrations |
+| **Server** | `reconcile_mcp/server.py` | The MCP server's import surface, the prompt and the resources; re-exports every tool |
+| **Server object** | `reconcile_mcp/_app.py` | Builds the one server object and the annotations every tool carries |
+| **Tools** | `reconcile_mcp/_tools_core.py`, `_tools_sandbox.py`, `_tools_tier2.py` | Tool registrations: reconcile and normalize, sandbox scenarios, tier-2 matchers |
 | **Entry point** | `reconcile_mcp.server:main` (console script: `reconcile-mcp`) | Launches the server over stdio, or over streamable HTTP / SSE with `--transport` (`_cli.py` + `_transports.py`, ADR 0001) |
 | **SDK shim** | `reconcile_mcp/_mcp_compat.py` | Builds the server on either supported major of the `mcp` SDK (2.x `MCPServer`, 1.x `FastMCP`) |
 | **Matching core** | `reconcile_mcp/engine.py` | Scores candidate pairs on reference, amount, date and counterparty; assigns greedily and deterministically; finds one-to-many and many-to-one groups; solves many-to-many as a bounded subset-sum ILP when scipy is present |
@@ -94,8 +96,9 @@ The current MCP surface:
 
 ## Extension points
 
-- **Add a tool:** add a function under `@server.tool(...)` in
-  `reconcile_mcp/server.py` that delegates to `engine`, `adapters` or
+- **Add a tool:** add a function under `@server.tool(...)` in the
+  matching `reconcile_mcp/_tools_*.py` module, re-export it from
+  `reconcile_mcp/server.py`, and have it delegate to `engine`, `adapters` or
   `sandbox`; pair it with tests in `tests/test_server.py` and the
   module's own test file.
 - **Add an adapter:** a `normalize_*` function in
