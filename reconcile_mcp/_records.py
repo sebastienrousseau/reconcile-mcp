@@ -149,7 +149,9 @@ def _to_decimal(value: Any) -> Decimal | None:
         number = value if isinstance(value, Decimal) else Decimal(str(value))
     except (InvalidOperation, ValueError, TypeError):
         return None
-    if not number.is_finite() or abs(number) >= _AMOUNT_LIMIT:
+    # copy_abs, not abs: abs() rounds to the context, which traps Overflow
+    # on an exponent past Emax (1e1000000) before the limit can refuse it.
+    if not number.is_finite() or number.copy_abs() >= _AMOUNT_LIMIT:
         return None
     return number
 

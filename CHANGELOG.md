@@ -36,6 +36,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     `amount_b` of zero (`DivisionByZero`), and on a converted amount wider
     than 28 digits (`InvalidOperation` from `quantize`). The first two are
     now errors; the third converts.
+  - an amount whose exponent is past the Decimal context's limit
+    (`1e1000000`) raised `Overflow` out of `explain_match` and `reconcile`
+    before the 10**18 limit could refuse it; it is now non-numeric too.
 
 ### Changed
 

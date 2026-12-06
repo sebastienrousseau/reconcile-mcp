@@ -37,7 +37,17 @@ def test_to_decimal_variants():
 
 @pytest.mark.parametrize(
     "value",
-    ["NaN", "sNaN", "Infinity", "-inf", Decimal("NaN"), "1e18", "-9e999999"],
+    [
+        "NaN",
+        "sNaN",
+        "Infinity",
+        "-inf",
+        Decimal("NaN"),
+        "1e18",
+        "-9e999999",
+        "1e1000000",
+        "-5E+1000001",
+    ],
 )
 def test_to_decimal_refuses_what_is_not_an_amount(value):
     # Found by fuzz/fuzz_tools.py: these reached Decimal arithmetic and
