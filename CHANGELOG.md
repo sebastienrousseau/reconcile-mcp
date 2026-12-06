@@ -67,6 +67,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   self-check's failure message now say where to change them. No
   assertion changes. `CONTRIBUTING.md` now say the same, and no longer
   describe one file from one canonical set.
+- Dependencies move up in the lockfiles: poetry 2.5.1 to 2.5.2,
+  pip-licenses 5.5.5 to 6.0.1, cryptography 50.0.2 to 51.0.1 and
+  rapidfuzz 3.14.6 to 3.14.7 in `requirements/build.txt` (ci.txt and
+  fuzz.txt already locked them), with the cryptography floor in
+  `ci.in` and `fuzz.in` raised to 51.0.0. The ClusterFuzzLite
+  base-builder-python image digest moved to 1947f32.
 
 ## [0.0.8] - 2026-11-13
 
