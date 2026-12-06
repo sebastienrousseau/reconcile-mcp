@@ -125,7 +125,6 @@ def score_pair(
     outright (currency clash under strict mode) so it never competes for
     assignment.
     """
-    reasons: list[str] = []
     if (
         opts.currency_strict
         and expected.currency
@@ -139,21 +138,8 @@ def score_pair(
     dat = date_similarity(expected, observed, opts)
     nam = name_similarity(expected, observed)
 
-    if ref >= 1.0:
-        reasons.append("reference exact")
-    elif ref > 0:
-        reasons.append("reference partial")
-    if within:
-        reasons.append("amount exact")
-    elif amt > 0:
-        reasons.append(f"amount close (delta {delta})")
-    if expected.value_date and observed.value_date:
-        distance = abs((observed.value_date - expected.value_date).days)
-        reasons.append(f"date +/-{distance}d")
-    if nam >= 1.0:
-        reasons.append("counterparty exact")
-    elif _tokenize(expected.counterparty) & _tokenize(observed.counterparty):
-        reasons.append("counterparty partial")
+    reasons = _signal_reasons(ref, amt, delta, within)
+    reasons += _record_reasons(expected, observed, nam)
 
     score = float(
         _W_REFERENCE * Decimal(str(ref))
@@ -168,6 +154,35 @@ def score_pair(
         reasons=reasons,
         amount_delta=delta,
     )
+
+
+def _signal_reasons(
+    ref: float, amt: float, delta: Decimal, within: bool
+) -> list[str]:
+    """The reference and amount reasons behind a pair's score."""
+    reasons: list[str] = []
+    if ref >= 1.0:
+        reasons.append("reference exact")
+    elif ref > 0:
+        reasons.append("reference partial")
+    if within:
+        reasons.append("amount exact")
+    elif amt > 0:
+        reasons.append(f"amount close (delta {delta})")
+    return reasons
+
+
+def _record_reasons(expected: Item, observed: Item, nam: float) -> list[str]:
+    """The date and counterparty reasons behind a pair's score."""
+    reasons: list[str] = []
+    if expected.value_date and observed.value_date:
+        distance = abs((observed.value_date - expected.value_date).days)
+        reasons.append(f"date +/-{distance}d")
+    if nam >= 1.0:
+        reasons.append("counterparty exact")
+    elif _tokenize(expected.counterparty) & _tokenize(observed.counterparty):
+        reasons.append("counterparty partial")
+    return reasons
 
 
 def _confidence(score: float, opts: Options) -> str:

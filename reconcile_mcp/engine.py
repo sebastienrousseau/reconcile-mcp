@@ -108,6 +108,22 @@ def _one_to_one(
     its decisions are individually explainable, which matters more here than
     squeezing out a marginally higher global score.
     """
+    used_exp: set[str] = set()
+    used_obs: set[str] = set()
+    matches: list[dict[str, Any]] = []
+    for cand in _candidates(expected, observed, opts):
+        if cand.expected.id in used_exp or cand.observed.id in used_obs:
+            continue
+        used_exp.add(cand.expected.id)
+        used_obs.add(cand.observed.id)
+        matches.append(_pair_match(cand, opts))
+    return matches, used_exp, used_obs
+
+
+def _candidates(
+    expected: list[Item], observed: list[Item], opts: Options
+) -> list[Candidate]:
+    """Every pair scoring at least the review threshold, best first."""
     candidates: list[Candidate] = []
     for exp in expected:
         for obs in observed:
@@ -116,37 +132,33 @@ def _one_to_one(
                 candidates.append(cand)
     # Total order: score desc, then ids asc for full determinism.
     candidates.sort(key=lambda c: (-c.score, c.expected.id, c.observed.id))
+    return candidates
 
-    used_exp: set[str] = set()
-    used_obs: set[str] = set()
-    matches: list[dict[str, Any]] = []
-    for cand in candidates:
-        if cand.expected.id in used_exp or cand.observed.id in used_obs:
-            continue
-        used_exp.add(cand.expected.id)
-        used_obs.add(cand.observed.id)
-        within = "amount exact" in cand.reasons
-        if within and cand.score >= opts.high_threshold:
-            kind = "exact"
-        elif "reference exact" in cand.reasons and not within:
-            kind = "amount_mismatch"
-        else:
-            kind = "probable"
-        matches.append(
-            {
-                "type": kind,
-                "expected": [cand.expected.id],
-                "observed": [cand.observed.id],
-                "score": cand.score,
-                "confidence": _confidence(cand.score, opts),
-                "amount_expected": str(cand.expected.amount),
-                "amount_observed": str(cand.observed.amount),
-                "amount_delta": str(cand.amount_delta),
-                "currency": cand.expected.currency or cand.observed.currency,
-                "reasons": cand.reasons,
-            }
-        )
-    return matches, used_exp, used_obs
+
+def _match_kind(cand: Candidate, opts: Options) -> str:
+    """Classify an assigned pair as exact, amount_mismatch or probable."""
+    within = "amount exact" in cand.reasons
+    if within and cand.score >= opts.high_threshold:
+        return "exact"
+    if "reference exact" in cand.reasons and not within:
+        return "amount_mismatch"
+    return "probable"
+
+
+def _pair_match(cand: Candidate, opts: Options) -> dict[str, Any]:
+    """Assemble a one-to-one match record."""
+    return {
+        "type": _match_kind(cand, opts),
+        "expected": [cand.expected.id],
+        "observed": [cand.observed.id],
+        "score": cand.score,
+        "confidence": _confidence(cand.score, opts),
+        "amount_expected": str(cand.expected.amount),
+        "amount_observed": str(cand.observed.amount),
+        "amount_delta": str(cand.amount_delta),
+        "currency": cand.expected.currency or cand.observed.currency,
+        "reasons": cand.reasons,
+    }
 
 
 def reconcile(
@@ -329,6 +341,30 @@ def reconcile_many_to_many(
     tol = _to_decimal(tolerance) or Decimal("0.01")
 
     used: set[str] = set()
+    matches, unmatched_statements = _settle_statements(
+        statements, invoices, tol, used, (np, milp, linear_constraint, bounds)
+    )
+    unmatched_invoices = [inv.id for inv in invoices if inv.id not in used]
+    return {
+        "matches": matches,
+        "unmatched_statements": unmatched_statements,
+        "unmatched_invoices": unmatched_invoices,
+    }
+
+
+def _settle_statements(
+    statements: list[Item],
+    invoices: list[Item],
+    tol: Decimal,
+    used: set[str],
+    solver: tuple[Any, Any, Any, Any],
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """Settle each statement from the unused invoices, in order.
+
+    Returns ``(matches, unmatched_statement_ids)``; invoices consumed are
+    added to ``used`` in place.
+    """
+    np, milp, linear_constraint, bounds = solver
     matches: list[dict[str, Any]] = []
     unmatched_statements: list[str] = []
     for stmt in statements:
@@ -341,20 +377,17 @@ def reconcile_many_to_many(
             continue
         for inv in combo:
             used.add(inv.id)
-        total = sum((i.amount for i in combo), Decimal(0))
-        matches.append(
-            {
-                "statement": stmt.id,
-                "statement_amount": str(stmt.amount),
-                "invoices": [i.id for i in combo],
-                "invoices_total": str(total),
-                "residual": str(stmt.amount - total),
-            }
-        )
+        matches.append(_statement_match(stmt, combo))
+    return matches, unmatched_statements
 
-    unmatched_invoices = [inv.id for inv in invoices if inv.id not in used]
+
+def _statement_match(stmt: Item, combo: list[Item]) -> dict[str, Any]:
+    """Assemble a many-to-many match record for one settled statement."""
+    total = sum((i.amount for i in combo), Decimal(0))
     return {
-        "matches": matches,
-        "unmatched_statements": unmatched_statements,
-        "unmatched_invoices": unmatched_invoices,
+        "statement": stmt.id,
+        "statement_amount": str(stmt.amount),
+        "invoices": [i.id for i in combo],
+        "invoices_total": str(total),
+        "residual": str(stmt.amount - total),
     }

@@ -62,7 +62,6 @@ def _one_to_many(
     (``one_to_many``) and many expected covered by one observed
     (``many_to_one``). Records consumed here are added to ``used_*`` in place.
     """
-    matches: list[dict[str, Any]] = []
     rem_exp = sorted(
         (e for e in expected if e.id not in used_exp), key=lambda i: i.id
     )
@@ -74,6 +73,21 @@ def _one_to_many(
     # matches and each expected is visited once, so no per-item used-guard is
     # needed here (unlike the observed side below, which rem_obs may have had
     # entries consumed from by the loop above).
+    matches = _settle_expected(rem_exp, rem_obs, used_exp, used_obs, opts)
+    # Many expected -> one observed.
+    matches += _settle_observed(rem_exp, rem_obs, used_exp, used_obs, opts)
+    return matches
+
+
+def _settle_expected(
+    rem_exp: list[Item],
+    rem_obs: list[Item],
+    used_exp: set[str],
+    used_obs: set[str],
+    opts: Options,
+) -> list[dict[str, Any]]:
+    """One expected settled by several observed (``one_to_many``)."""
+    matches: list[dict[str, Any]] = []
     for exp in rem_exp:
         pool = [
             o
@@ -87,8 +101,18 @@ def _one_to_many(
         for o in combo:
             used_obs.add(o.id)
         matches.append(_combo_match("one_to_many", [exp], combo, opts))
+    return matches
 
-    # Many expected -> one observed.
+
+def _settle_observed(
+    rem_exp: list[Item],
+    rem_obs: list[Item],
+    used_exp: set[str],
+    used_obs: set[str],
+    opts: Options,
+) -> list[dict[str, Any]]:
+    """Several expected covered by one observed (``many_to_one``)."""
+    matches: list[dict[str, Any]] = []
     for obs in rem_obs:
         if obs.id in used_obs:
             continue
