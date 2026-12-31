@@ -46,6 +46,7 @@ stdio by default; ``--transport streamable-http`` or ``--transport sse``
 listens on ``--host``/``--port`` instead. See :mod:`reconcile_mcp._cli`.
 """
 
+import argparse
 import json
 from typing import Annotated
 
@@ -172,6 +173,11 @@ def sandbox_scenario_resource(
         return json.dumps(sandbox.load_scenario(scenario_id))
     except ValueError as exc:
         return json.dumps({"error": str(exc)})
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """The command line of ``reconcile-mcp``; ``make man`` reads it."""
+    return _cli.build_parser("reconcile-mcp", __version__)
 
 
 def main(argv: list[str] | None = None) -> None:

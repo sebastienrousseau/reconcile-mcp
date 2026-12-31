@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastian.rousseau@gmail.com>
 # SPDX-License-Identifier: Apache-2.0 OR MIT
 
-.PHONY: help install dev test lint format type-check security verify-versions file-length clean check demo
+.PHONY: help install dev test lint format type-check security verify-versions file-length clean check demo man man-check install-man uninstall-man
 
 PYTHON ?= python3
 VENV ?= .venv
@@ -50,6 +50,37 @@ verify-versions: ## Verify version consistency across all project manifests
 file-length: ## Fail on any tracked .py file over 500 lines
 	$(PYTHON) scripts/check_file_length.py
 
+# The manual page: the options come from the argument parser, the rest from
+# man/reconcile-mcp.include. Nobody edits the page itself.
+PROG := reconcile-mcp
+VERSION := $(shell sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml)
+BUILD ?= build
+MAN_PYTHON ?= $(if $(wildcard $(VENV)/bin/python),$(VENV)/bin/python,$(PYTHON))
+MANPAGE := $(BUILD)/man/$(PROG).1
+PREFIX ?= /usr/local
+MANDIR ?= $(PREFIX)/share/man/man1
+
+man: ## Build the manual page from the argument parser
+	@mkdir -p $(dir $(MANPAGE))
+	COLUMNS=80 $(MAN_PYTHON) -c 'from argparse_manpage.cli import main; main()' \
+		--module reconcile_mcp.server --function build_parser \
+		--prog $(PROG) --project-name $(PROG) --version $(VERSION) \
+		--description "MCP server that matches payments with bank statements" \
+		--manual-title "$(PROG) manual" --author "Sebastien Rousseau" \
+		--url https://github.com/sebastienrousseau/$(PROG) \
+		--include man/$(PROG).include --output $(MANPAGE)
+
+man-check: man ## Fail when man has anything to say about the page
+	@out=$$(man --warnings -E UTF-8 -l -Tutf8 -Z $(MANPAGE) 2>&1 >/dev/null) \
+		&& test -z "$$out" || { echo "$$out" >&2; exit 1; }
+
+install-man: man ## Install the manual page under DESTDIR/PREFIX
+	install -d $(DESTDIR)$(MANDIR)
+	install -m 644 $(MANPAGE) $(DESTDIR)$(MANDIR)/$(PROG).1
+
+uninstall-man: ## Remove the manual page from DESTDIR/PREFIX
+	rm -f $(DESTDIR)$(MANDIR)/$(PROG).1
+
 clean: ## Remove build artifacts and caches
 	rm -rf build/ dist/ *.egg-info .eggs/
 	rm -rf .pytest_cache/ .mypy_cache/ .ruff_cache/ htmlcov/
@@ -57,4 +88,4 @@ clean: ## Remove build artifacts and caches
 	find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
 	find . -type f -name '*.pyc' -delete 2>/dev/null || true
 
-check: lint type-check test verify-versions file-length ## Run all verification gates
+check: lint type-check test verify-versions file-length man-check ## Run all verification gates
