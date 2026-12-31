@@ -14,3 +14,6 @@ htmlcov/
 .mypy_cache/
 .ruff_cache/
 *.tmp
+
+# Manual pages staged for the wheel (make wheel-man)
+/*.data/

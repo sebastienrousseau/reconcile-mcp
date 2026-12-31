@@ -20,6 +20,10 @@ keywords = [
 packages = [
     { include = "reconcile_mcp" },
 ]
+include = [
+    # The manual pages, put there by `make wheel-man`; see Makefile.
+    { path = "*.data/data/share/man/man1/*.1", format = ["sdist", "wheel"] },
+]
 
 [tool.poetry.scripts]
 reconcile-mcp = "reconcile_mcp.server:main"

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
 # SPDX-License-Identifier: Apache-2.0 OR MIT
 
-.PHONY: help install dev test lint format type-check security verify-versions file-length mail-addresses clean check demo man man-check install-man uninstall-man
+.PHONY: help install dev test lint format type-check security verify-versions file-length mail-addresses clean check demo man man-check install-man uninstall-man wheel-man wheel-check
 
 PYTHON ?= python3
 VENV ?= .venv
@@ -84,8 +84,29 @@ install-man: man ## Install the manual page under DESTDIR/PREFIX
 uninstall-man: ## Remove the manual page from DESTDIR/PREFIX
 	rm -f $(DESTDIR)$(MANDIR)/$(PROG).1
 
+# poetry-core packs whatever pyproject.toml includes. In a wheel, what stands
+# under <name>-<version>.data/data is unpacked below the prefix (that is the
+# wheel format), so the pages arrive in share/man/man1. `poetry build` alone
+# makes a wheel without them: run `make wheel-man` first.
+DIST       ?= dist
+WHEEL_NAME := reconcile_mcp
+WHEEL_VER  := $(VERSION)
+WHEEL_MAN  := $(WHEEL_NAME)-$(WHEEL_VER).data/data/share/man/man1
+
+wheel-man: man ## Put the manual pages where the build packs them into the wheel
+	rm -rf $(WHEEL_NAME)-*.data
+	install -d $(WHEEL_MAN)
+	install -m 644 $(MANPAGE) $(WHEEL_MAN)
+
+wheel-check: ## Fail when the wheel in DIST lacks the page of a program
+	@set -e; for program in $(PROG); do \
+		$(MAN_PYTHON) -m zipfile -l $(DIST)/$(WHEEL_NAME)-$(WHEEL_VER)-*.whl \
+			| grep -F "$(WHEEL_MAN)/$$program.1 " \
+			|| { echo "no manual page in the wheel: $$program"; exit 1; }; \
+	done
+
 clean: ## Remove build artifacts and caches
-	rm -rf build/ dist/ *.egg-info .eggs/
+	rm -rf build/ dist/ reconcile_mcp-*.data/ *.egg-info .eggs/
 	rm -rf .pytest_cache/ .mypy_cache/ .ruff_cache/ htmlcov/
 	rm -rf coverage.xml .coverage
 	find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
