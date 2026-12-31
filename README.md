@@ -94,6 +94,17 @@ MCP client config (e.g. Claude Desktop `claude_desktop_config.json`):
 }
 ```
 
+### Manual page
+
+`make man` builds the page from the program's own options, and
+`make install-man` installs it. The wheel cannot carry it, so this needs a
+clone:
+
+```sh
+make dev                                   # the tools, once
+make install-man PREFIX="$HOME/.local"     # then: man reconcile-mcp
+```
+
 ## Quick start (zero real data)
 
 The server ships a **sandbox test-mode**: deterministic scenarios so you can
