@@ -54,46 +54,88 @@ from typing import Any
 # pairwise matchers live in their own modules; every name they define is
 # re-exported here, so ``reconcile_mcp.engine`` stays the one import
 # surface for callers.
-from reconcile_mcp._combine import _combo_match as _combo_match
-from reconcile_mcp._combine import _currency_ok as _currency_ok
-from reconcile_mcp._combine import _one_to_many as _one_to_many
-from reconcile_mcp._combine import _subset_sum as _subset_sum
-from reconcile_mcp._pairwise import _finite as _finite
-from reconcile_mcp._pairwise import (
-    match_amounts_with_fx_drift as match_amounts_with_fx_drift,
+from reconcile_mcp._combine import (
+    _combo_match,
+    _currency_ok,
+    _one_to_many,
+    _subset_sum,
 )
 from reconcile_mcp._pairwise import (
-    match_names_probabilistic as match_names_probabilistic,
+    _finite,
+    match_amounts_with_fx_drift,
+    match_names_probabilistic,
 )
-from reconcile_mcp._records import _AMOUNT_LIMIT as _AMOUNT_LIMIT
-from reconcile_mcp._records import _DEFAULT_ABS_TOL as _DEFAULT_ABS_TOL
-from reconcile_mcp._records import _DEFAULT_DATE_WINDOW as _DEFAULT_DATE_WINDOW
-from reconcile_mcp._records import _DEFAULT_HIGH as _DEFAULT_HIGH
-from reconcile_mcp._records import _DEFAULT_REL_TOL as _DEFAULT_REL_TOL
-from reconcile_mcp._records import _DEFAULT_REVIEW as _DEFAULT_REVIEW
-from reconcile_mcp._records import _MAX_COMBINATION as _MAX_COMBINATION
-from reconcile_mcp._records import Candidate as Candidate
-from reconcile_mcp._records import Item as Item
-from reconcile_mcp._records import Options as Options
-from reconcile_mcp._records import _option as _option
-from reconcile_mcp._records import _to_date as _to_date
-from reconcile_mcp._records import _to_decimal as _to_decimal
-from reconcile_mcp._records import to_item as to_item
-from reconcile_mcp._scoring import _NON_ALNUM as _NON_ALNUM
-from reconcile_mcp._scoring import _W_AMOUNT as _W_AMOUNT
-from reconcile_mcp._scoring import _W_DATE as _W_DATE
-from reconcile_mcp._scoring import _W_NAME as _W_NAME
-from reconcile_mcp._scoring import _W_REFERENCE as _W_REFERENCE
-from reconcile_mcp._scoring import _confidence as _confidence
-from reconcile_mcp._scoring import _normalize_ref as _normalize_ref
-from reconcile_mcp._scoring import _tokenize as _tokenize
-from reconcile_mcp._scoring import amount_similarity as amount_similarity
-from reconcile_mcp._scoring import date_similarity as date_similarity
-from reconcile_mcp._scoring import name_similarity as name_similarity
+from reconcile_mcp._records import (
+    _AMOUNT_LIMIT,
+    _DEFAULT_ABS_TOL,
+    _DEFAULT_DATE_WINDOW,
+    _DEFAULT_HIGH,
+    _DEFAULT_REL_TOL,
+    _DEFAULT_REVIEW,
+    _MAX_COMBINATION,
+    Candidate,
+    Item,
+    Options,
+    _option,
+    _to_date,
+    _to_decimal,
+    to_item,
+)
 from reconcile_mcp._scoring import (
-    reference_similarity as reference_similarity,
+    _NON_ALNUM,
+    _W_AMOUNT,
+    _W_DATE,
+    _W_NAME,
+    _W_REFERENCE,
+    _confidence,
+    _normalize_ref,
+    _tokenize,
+    amount_similarity,
+    date_similarity,
+    name_similarity,
+    reference_similarity,
+    score_pair,
 )
-from reconcile_mcp._scoring import score_pair as score_pair
+
+__all__ = [
+    "Candidate",
+    "Item",
+    "Options",
+    "_AMOUNT_LIMIT",
+    "_DEFAULT_ABS_TOL",
+    "_DEFAULT_DATE_WINDOW",
+    "_DEFAULT_HIGH",
+    "_DEFAULT_REL_TOL",
+    "_DEFAULT_REVIEW",
+    "_MAX_COMBINATION",
+    "_NON_ALNUM",
+    "_W_AMOUNT",
+    "_W_DATE",
+    "_W_NAME",
+    "_W_REFERENCE",
+    "_combo_match",
+    "_confidence",
+    "_currency_ok",
+    "_finite",
+    "_normalize_ref",
+    "_one_to_many",
+    "_option",
+    "_subset_sum",
+    "_to_date",
+    "_to_decimal",
+    "_tokenize",
+    "amount_similarity",
+    "date_similarity",
+    "explain_pair",
+    "match_amounts_with_fx_drift",
+    "match_names_probabilistic",
+    "name_similarity",
+    "reconcile",
+    "reconcile_many_to_many",
+    "reference_similarity",
+    "score_pair",
+    "to_item",
+]
 
 # --- Assignment -------------------------------------------------------------
 

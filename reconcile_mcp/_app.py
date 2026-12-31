@@ -24,6 +24,8 @@ from mcp.types import ToolAnnotations
 from reconcile_mcp import __version__
 from reconcile_mcp._mcp_compat import build_server
 
+__all__ = ["_OPTIONS_DESC", "_PURE_READ", "_RECORD_DESC", "server"]
+
 # The shim picks FastMCP (mcp 1.x) or MCPServer (mcp 2.x) and reports
 # the package version in serverInfo either way.
 server = build_server("reconcile", __version__)

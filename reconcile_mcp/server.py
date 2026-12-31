@@ -57,32 +57,45 @@ from reconcile_mcp import __version__, _cli, sandbox
 # The server object and the tools live in their own modules; importing
 # them registers every tool, in this order, on the one server. Each name
 # is re-exported so ``reconcile_mcp.server`` stays the import surface.
-from reconcile_mcp._app import _OPTIONS_DESC as _OPTIONS_DESC
-from reconcile_mcp._app import _PURE_READ as _PURE_READ
-from reconcile_mcp._app import _RECORD_DESC as _RECORD_DESC
-from reconcile_mcp._app import server as server
-from reconcile_mcp._tools_core import explain_match as explain_match
-from reconcile_mcp._tools_core import normalize_camt053 as normalize_camt053
-from reconcile_mcp._tools_core import normalize_pain001 as normalize_pain001
-from reconcile_mcp._tools_core import reconcile as reconcile
-from reconcile_mcp._tools_sandbox import (
-    list_sandbox_scenarios as list_sandbox_scenarios,
+from reconcile_mcp._app import _OPTIONS_DESC, _PURE_READ, _RECORD_DESC, server
+from reconcile_mcp._tools_core import (
+    explain_match,
+    normalize_camt053,
+    normalize_pain001,
+    reconcile,
 )
 from reconcile_mcp._tools_sandbox import (
-    load_sandbox_scenario as load_sandbox_scenario,
-)
-from reconcile_mcp._tools_sandbox import (
-    run_sandbox_scenario as run_sandbox_scenario,
-)
-from reconcile_mcp._tools_tier2 import (
-    match_amounts_with_fx_drift as match_amounts_with_fx_drift,
+    list_sandbox_scenarios,
+    load_sandbox_scenario,
+    run_sandbox_scenario,
 )
 from reconcile_mcp._tools_tier2 import (
-    match_names_probabilistic as match_names_probabilistic,
+    match_amounts_with_fx_drift,
+    match_names_probabilistic,
+    reconcile_many_to_many,
 )
-from reconcile_mcp._tools_tier2 import (
-    reconcile_many_to_many as reconcile_many_to_many,
-)
+
+__all__ = [
+    "_OPTIONS_DESC",
+    "_PURE_READ",
+    "_RECORD_DESC",
+    "build_parser",
+    "explain_match",
+    "list_sandbox_scenarios",
+    "load_sandbox_scenario",
+    "main",
+    "match_amounts_with_fx_drift",
+    "match_names_probabilistic",
+    "normalize_camt053",
+    "normalize_pain001",
+    "reconcile",
+    "reconcile_many_to_many",
+    "reconcile_workflow",
+    "run_sandbox_scenario",
+    "sandbox_scenario_resource",
+    "sandbox_scenarios_resource",
+    "server",
+]
 
 
 @server.prompt(
