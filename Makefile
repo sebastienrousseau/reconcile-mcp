@@ -1,7 +1,7 @@
-# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastian.rousseau@gmail.com>
+# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
 # SPDX-License-Identifier: Apache-2.0 OR MIT
 
-.PHONY: help install dev test lint format type-check security verify-versions file-length clean check demo man man-check install-man uninstall-man
+.PHONY: help install dev test lint format type-check security verify-versions file-length mail-addresses clean check demo man man-check install-man uninstall-man
 
 PYTHON ?= python3
 VENV ?= .venv
@@ -50,6 +50,9 @@ verify-versions: ## Verify version consistency across all project manifests
 file-length: ## Fail on any tracked .py file over 500 lines
 	$(PYTHON) scripts/check_file_length.py
 
+mail-addresses: ## Fail on a mail address that is not a GitHub noreply one
+	$(PYTHON) scripts/check_mail_addresses.py
+
 # The manual page: the options come from the argument parser, the rest from
 # man/reconcile-mcp.include. Nobody edits the page itself.
 PROG := reconcile-mcp
@@ -88,4 +91,4 @@ clean: ## Remove build artifacts and caches
 	find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
 	find . -type f -name '*.pyc' -delete 2>/dev/null || true
 
-check: lint type-check test verify-versions file-length man-check ## Run all verification gates
+check: lint type-check test verify-versions file-length mail-addresses man-check ## Run all verification gates
