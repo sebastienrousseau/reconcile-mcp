@@ -8,6 +8,8 @@ scipy>=1.11,<2
 cryptography>=51.0.0
 pytest>=9.0.3,<10.0.0
 pytest-cov>=6.0.0,<8.0.0
-black>=26.12.0,<27
-ruff>=0.17.7,<0.18
-mypy>=1.11,<3.0
+black>=26.10.1,<27
+ruff>=0.17.8,<0.18
+mypy>=2.5.0,<3.0
+# `make man` builds the manual page from the argument parser.
+argparse-manpage>=4.8
