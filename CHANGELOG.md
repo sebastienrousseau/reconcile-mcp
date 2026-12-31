@@ -7,6 +7,47 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.10] - Unreleased
+
+### Added
+
+- The wheel and the source archive carry the manual page: `pip install` puts
+  `reconcile-mcp(1)` into `share/man/man1` below the prefix. The section for
+  0.0.9 said that poetry-core cannot do this. It can: `make wheel-man` stages
+  the page in the data folder of the wheel format, and `pyproject.toml`
+  includes it. `make wheel-check`, run in CI and before a release, fails when
+  a wheel has no page.
+- `make mail-addresses`, part of `make check` and of the tests: it fails on
+  any mail address in the repository that is not a GitHub noreply one.
+
+### Changed
+
+- The `langchain` extra asks for `langchain-core >= 1.9.4` and installs from
+  Python 3.11, which that release needs. On 3.10 it now installs nothing.
+- `reconcile_mcp.engine`, `reconcile_mcp.server` and `reconcile_mcp._app` name
+  what they export in `__all__`. The same names can be imported as before.
+
+### Removed
+
+- The `llamaindex` extra. `as_llamaindex_tools()` is unchanged and works with
+  a LlamaIndex you install yourself (`pip install llama-index-core`).
+
+### Fixed
+
+- File headers and the package metadata name the author by the GitHub noreply
+  address and no longer by a private one.
+
+### Security
+
+- No extra pulls orjson any more. Every release from 3.10.6 up to 3.13.0, the
+  newest, is advised with no fix (GHSA-x24x-6cph-g679, critical;
+  GHSA-8w9h-qcf8-jg86 and GHSA-gxwc-9pfr-x84p, high; GHSA-xx49-6mph-j9xm).
+  It came with `langchain-core` by way of langsmith, which uses the fork
+  meteorjson since 0.16.11.
+- No extra pulls Pillow any more. Every release up to 13.0.0, the newest, is
+  advised with no fix (GHSA-rr9w-vmjp-9cg9), and `llama-index-core` requires
+  it. This package never used Pillow itself.
+
 ## [0.0.9] - 2026-12-05
 
 ### Added

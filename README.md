@@ -1,4 +1,4 @@
-<!-- SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastian.rousseau@gmail.com> -->
+<!-- SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com> -->
 <!-- SPDX-License-Identifier: Apache-2.0 OR MIT -->
 
 # reconcile-mcp: An MCP Server for ISO 20022 Cash Reconciliation
@@ -22,7 +22,7 @@ matches, short/over payments, split settlements (one-to-many), batch credits
 (many-to-one), and the residual unmatched items on each side, every match
 carrying a score and the reasons it was made.
 
-> **Latest release: v0.0.9**: 10 MCP tools over stdio, streamable HTTP or
+> **Latest release: v0.0.10**: 10 MCP tools over stdio, streamable HTTP or
 > SSE, pure-Python matching engine, deterministic sandbox test-mode, for
 > Python 3.10+. Part of the
 > [ISO 20022 MCP suite](#the-iso-20022-mcp-suite): you own both sides of the

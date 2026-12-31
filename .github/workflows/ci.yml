@@ -101,3 +101,11 @@ jobs:
           test -s "$STAGE/usr/local/share/man/man1/reconcile-mcp.1"
           make uninstall-man DESTDIR="$STAGE"
           test ! -e "$STAGE/usr/local/share/man/man1/reconcile-mcp.1"
+
+      # The wheel carries the page as well: pip and uv unpack it below the
+      # prefix. Built as the release builds it.
+      - name: Manual pages in the wheel
+        run: |
+          make wheel-man MAN_PYTHON=python
+          python -m pip wheel --no-deps --wheel-dir build/wheel .
+          make wheel-check DIST=build/wheel MAN_PYTHON=python

@@ -6,8 +6,8 @@
 
 | Version | Supported |
 | ------- | --------- |
-| 0.0.9   | :white_check_mark: |
-| < 0.0.9 | :x:               |
+| 0.0.10   | :white_check_mark: |
+| < 0.0.10 | :x:               |
 
 ## Reporting a vulnerability
 

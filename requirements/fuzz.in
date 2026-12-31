@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastian.rousseau@gmail.com>
+# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
 # SPDX-License-Identifier: Apache-2.0 OR MIT
 # Runtime dependencies for the ClusterFuzzLite build (.clusterfuzzlite).
 # The OSS-Fuzz Python image brings Atheris and PyInstaller; build.sh
