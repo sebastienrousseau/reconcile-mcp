@@ -145,16 +145,20 @@ def as_llamaindex_tools() -> list[Any]:
     Returns one ``llama_index.core.tools.FunctionTool`` per registered gateway
     tool, carrying its name, description, JSON input schema and callable.
 
+    LlamaIndex is not an extra of this package: it requires Pillow, every
+    release of which carries an advisory without a fix, so installing it is
+    left to the caller.
+
     Raises:
         ImportError: if ``llama-index-core`` is not installed
-            (``pip install reconcile-mcp[llamaindex]``).
+            (``pip install llama-index-core``).
     """
     try:
         from llama_index.core.tools import FunctionTool
     except ImportError as exc:
         raise ImportError(
             "LlamaIndex is not installed. Install it with "
-            "`pip install reconcile-mcp[llamaindex]`."
+            "`pip install llama-index-core`."
         ) from exc
 
     return [

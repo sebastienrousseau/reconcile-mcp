@@ -39,16 +39,17 @@ scipy = { version = ">=1.11,<2", optional = true }
 # conflict-prone, so they are strictly optional and are NOT test or dev
 # dependencies; install only the adapter you need via its extra, e.g.
 # pip install reconcile-mcp[langchain].
-langchain-core = { version = ">=0.2", optional = true }
+# langchain-core requires langsmith, which required orjson; every orjson up to
+# 3.13.0, the newest, is advised with no fix (GHSA-x24x-6cph-g679, critical,
+# and three more). langchain-core 1.9.4 is the first to ask for a langsmith
+# without orjson. It needs Python 3.11, so the extra installs from 3.11 only.
+langchain-core = { version = ">=1.9.4", optional = true, python = ">=3.11" }
 # There is no crewai extra: crewai pins chromadb ~=1.5.9, and every chromadb
 # release is advised (GHSA-36p7-vc44-83pf and GHSA-f4j7-r4q5-qw2c, critical)
 # with no fix. as_crewai_tools() still works with a crewai the user installs.
-# llama-index-core pulls in Pillow; every Pillow < 13.0.0 is advised (GHSA,
-# 5 critical) and 13.0.0 needs Python 3.11, so the llamaindex extra installs
-# from Python 3.11 only, with the fixed floor below, and the core package
-# keeps Python 3.10.
-llama-index-core = { version = ">=0.10", optional = true, python = ">=3.11" }
-pillow = { version = ">=13.0.0", optional = true, python = ">=3.11" }
+# There is no llamaindex extra either: llama-index-core requires Pillow, and
+# every release up to 13.0.0, the newest, is advised (GHSA-rr9w-vmjp-9cg9)
+# with no fix. as_llamaindex_tools() works with one that the user installs.
 
 # Transitive, via `mcp` -> `pyjwt[crypto]`. Nothing in this tree
 # constrains it, so a resolver is free to pick a version in the
@@ -59,7 +60,6 @@ cryptography = ">=50.0.0"
 [tool.poetry.extras]
 ilp = ["scipy"]
 langchain = ["langchain-core"]
-llamaindex = ["llama-index-core", "pillow"]
 
 [tool.poetry.group.dev.dependencies]
 pytest = ">=9.0.3,<10.0.0"
